@@ -3,13 +3,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Check, ChevronDown, Download, FileText, MessageCircle, Pencil, Phone, Printer, Search, SlidersHorizontal, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Download, Expand, FileText, MessageCircle, Pencil, Phone, Printer, Search, SlidersHorizontal, X } from "lucide-react";
 import { BookingEditForm } from "@/components/admin/booking-edit-form";
 import { useAdminStore } from "@/lib/admin/store";
 import {
   money,
   OPS_STATUSES,
-  useRouteLabel,
 } from "@/components/admin/admin-ui";
 import { TransferProofPreview } from "@/components/admin/transfer-proof-preview";
 import type { AdminBooking } from "@/lib/admin/types";
@@ -371,7 +370,6 @@ export function AdminBookingsPage() {
   const bookings = useAdminStore((s) => s.bookings);
   const setOpsStatus = useAdminStore((s) => s.setOpsStatus);
   const verifyPayment = useAdminStore((s) => s.verifyPayment);
-  const routeLabel = useRouteLabel();
   const [confirmTarget, setConfirmTarget] = useState<string | null>(null);
 
   const [query, setQuery] = useState("");
@@ -515,6 +513,29 @@ export function AdminBookingsPage() {
   const tableInnerRef = useRef<HTMLDivElement>(null);
   const [tableScale, setTableScale] = useState(1);
   const [tableScaledHeight, setTableScaledHeight] = useState<number | undefined>();
+  const [focusRowIndex, setFocusRowIndex] = useState(0);
+
+  useEffect(() => {
+    setFocusRowIndex((i) =>
+      displayRows.length === 0 ? 0 : Math.min(i, displayRows.length - 1)
+    );
+  }, [displayRows]);
+
+  const focusedBooking = displayRows[focusRowIndex] ?? null;
+
+  const moveFocusRow = (delta: number) => {
+    if (displayRows.length === 0) return;
+    setFocusRowIndex((i) => {
+      const next = Math.max(0, Math.min(displayRows.length - 1, i + delta));
+      window.requestAnimationFrame(() => {
+        const el = tableInnerRef.current?.querySelector(
+          `[data-booking-row="${displayRows[next]?.id}"]`
+        );
+        el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      });
+      return next;
+    });
+  };
 
   useEffect(() => {
     const outer = tableOuterRef.current;
@@ -661,15 +682,70 @@ export function AdminBookingsPage() {
           "—"
         ),
       },
-      { label: t("detailPlace"), value: routeLabel(booking) },
-      ...(() => {
-        const hotels = legs
-          .map((leg) => dropoffHotelName(leg.toId, leg.hotelName, locale))
-          .filter(Boolean);
-        return hotels.length
-          ? [{ label: t("detailHotel"), value: hotels.join("\n") }]
-          : [];
-      })(),
+      {
+        label: t("detailPlace"),
+        value:
+          legs.length === 0 ? (
+            "—"
+          ) : (
+            <div className="space-y-2">
+              {legs.map((leg, idx) => {
+                const fromId = leg.fromId || "";
+                const toId = leg.toId || "";
+                const fromArea = fromId
+                  ? locationShortName(getLocation(fromId), locale) || fromId
+                  : "—";
+                const fromPlace = leg.pickupPlace?.trim() || "";
+                const fromLine =
+                  fromPlace && fromPlace !== fromArea
+                    ? `${fromArea} · ${fromPlace}`
+                    : fromArea;
+                const toArea = toId ? dropoffAreaName(toId, locale) : "";
+                const toHotel = toId
+                  ? dropoffHotelName(toId, leg.hotelName, locale)
+                  : "";
+                const toMain = toArea || toId || "—";
+                return (
+                  <div
+                    key={leg.id || idx}
+                    className="overflow-hidden rounded-md border border-zinc-200 bg-zinc-50 text-left"
+                  >
+                    {legs.length > 1 ? (
+                      <p className="border-b border-zinc-200 bg-white px-2.5 py-1 text-[10px] font-semibold tracking-wide text-zinc-500">
+                        {idx === 0
+                          ? t("editOutboundLeg")
+                          : idx === 1
+                            ? t("editReturnLeg")
+                            : `${t("editOutboundLeg")} ${idx + 1}`}
+                      </p>
+                    ) : null}
+                    <div className="grid grid-cols-[2.75rem_1fr] gap-x-2 border-b border-zinc-200 px-2.5 py-2">
+                      <span className="text-[10px] font-semibold text-emerald-700">
+                        {t("scheduleColFrom")}
+                      </span>
+                      <span className="text-sm leading-snug font-medium text-zinc-900">
+                        {fromLine}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-[2.75rem_1fr] gap-x-2 px-2.5 py-2">
+                      <span className="text-[10px] font-semibold text-rose-700">
+                        {t("scheduleColTo")}
+                      </span>
+                      <span className="space-y-0.5 text-sm leading-snug font-medium text-zinc-900">
+                        <span className="block">{toMain}</span>
+                        {toHotel && toHotel !== toMain ? (
+                          <span className="block text-xs font-normal text-zinc-600">
+                            {toHotel}
+                          </span>
+                        ) : null}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ),
+      },
       { label: t("detailTime"), value: when },
       { label: t("detailVehicle"), value: vehicle },
       {
@@ -972,7 +1048,7 @@ export function AdminBookingsPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("mobileSearch")}
-              className="h-11 rounded-full border-zinc-200 bg-white pr-3 pl-10 text-sm shadow-none"
+              className="h-11 rounded-md border-zinc-200 bg-white pr-3 pl-10 text-sm shadow-none"
             />
           </div>
           <button
@@ -980,7 +1056,7 @@ export function AdminBookingsPage() {
             aria-label={t("exportBookings")}
             disabled={filtered.length === 0}
             onClick={exportBookings}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-700 disabled:opacity-40"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 disabled:opacity-40"
           >
             <Download className="size-4" />
           </button>
@@ -990,59 +1066,65 @@ export function AdminBookingsPage() {
             aria-pressed={mobileFiltersOpen}
             onClick={() => setMobileFiltersOpen((open) => !open)}
             className={cn(
-              "inline-flex size-11 shrink-0 items-center justify-center rounded-full border bg-white text-zinc-700",
+              "inline-flex size-11 shrink-0 items-center justify-center rounded-md border bg-white text-zinc-700",
               mobileFiltersOpen ? "border-emerald-500 text-emerald-600" : "border-zinc-200"
             )}
           >
             <SlidersHorizontal className="size-4" />
           </button>
         </div>
-        {/* Date filter always visible on mobile — same control as desktop header */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={datePreset}
-            onValueChange={(v) => v && applyDatePreset(v as DatePreset)}
-          >
-            <SelectTrigger className="h-10 min-w-[9.5rem] flex-1 rounded-full border-zinc-200 bg-white px-3 text-xs shadow-sm">
-              <SelectValue placeholder={t("filterDateRange")}>
-                {datePresetLabel}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="latest">{t("filterDateLatest")}</SelectItem>
-              <SelectItem value="today">{t("filterDateToday")}</SelectItem>
-              <SelectItem value="yesterday">{t("filterDateYesterday")}</SelectItem>
-              <SelectItem value="5">{t("filterDateDays", { n: 5 })}</SelectItem>
-              <SelectItem value="7">{t("filterDateDays", { n: 7 })}</SelectItem>
-              <SelectItem value="custom">{t("filterDateCustom")}</SelectItem>
-            </SelectContent>
-          </Select>
-          {datePreset === "custom" ? (
-            <>
-              <Input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                aria-label={t("filterDateFrom")}
-                className="h-10 min-w-[8.5rem] flex-1 rounded-full border-zinc-200 bg-white px-3 text-xs"
-              />
-              <Input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                aria-label={t("filterDateTo")}
-                className="h-10 min-w-[8.5rem] flex-1 rounded-full border-zinc-200 bg-white px-3 text-xs"
-              />
-            </>
-          ) : null}
+        {/* Date presets as tap buttons — no dropdown on mobile */}
+        <div className="grid grid-cols-3 gap-1">
+          {(
+            [
+              ["latest", t("filterDateLatest")],
+              ["today", t("filterDateToday")],
+              ["yesterday", t("filterDateYesterday")],
+              ["5", t("filterDateDays", { n: 5 })],
+              ["7", t("filterDateDays", { n: 7 })],
+              ["custom", t("filterDateCustom")],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => applyDatePreset(id as DatePreset)}
+              className={cn(
+                "inline-flex h-10 min-h-10 items-center justify-center rounded-md px-1.5 text-[11px] font-medium leading-tight whitespace-nowrap",
+                datePreset === id
+                  ? "bg-emerald-500 text-white"
+                  : "border border-zinc-200 bg-white text-zinc-700"
+              )}
+            >
+              {label}
+            </button>
+          ))}
         </div>
+        {datePreset === "custom" ? (
+          <div className="flex items-stretch gap-2">
+            <Input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              aria-label={t("filterDateFrom")}
+              className="h-10 min-h-10 min-w-0 flex-1 rounded-md border-zinc-200 bg-white px-3 py-0 text-xs leading-none shadow-sm"
+            />
+            <Input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              aria-label={t("filterDateTo")}
+              className="h-10 min-h-10 min-w-0 flex-1 rounded-md border-zinc-200 bg-white px-3 py-0 text-xs leading-none shadow-sm"
+            />
+          </div>
+        ) : null}
         {mobileFiltersOpen ? (
           <div className="grid grid-cols-2 gap-2">
             <Select
               value={serviceFilter}
               onValueChange={(v) => v && setServiceFilter(v as BookingService | "all")}
             >
-              <SelectTrigger className="h-10 w-full rounded-full border-zinc-200 bg-white text-xs">
+              <SelectTrigger className="h-10 min-h-10 w-full rounded-md border-zinc-200 bg-white px-3 py-0 text-xs shadow-sm data-[size=default]:h-10">
                 <SelectValue>
                   {serviceFilter === "all"
                     ? t("filterService")
@@ -1061,7 +1143,7 @@ export function AdminBookingsPage() {
               value={paymentFilter}
               onValueChange={(v) => v && setPaymentFilter(v as PaymentMethod | "all")}
             >
-              <SelectTrigger className="h-10 w-full rounded-full border-zinc-200 bg-white text-xs">
+              <SelectTrigger className="h-10 min-h-10 w-full rounded-md border-zinc-200 bg-white px-3 py-0 text-xs shadow-sm data-[size=default]:h-10">
                 <SelectValue>
                   {paymentFilter === "all"
                     ? t("filterPayment")
@@ -1077,7 +1159,7 @@ export function AdminBookingsPage() {
             </Select>
           </div>
         ) : null}
-        <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex h-10 w-full items-stretch gap-1">
           {(
             [
               ["all", t("filterAll")],
@@ -1092,7 +1174,7 @@ export function AdminBookingsPage() {
               type="button"
               onClick={() => setMobileChip(id)}
               className={cn(
-                "shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium",
+                "inline-flex h-10 min-h-10 min-w-0 flex-1 items-center justify-center rounded-md px-1.5 text-[11px] font-medium leading-tight whitespace-nowrap",
                 mobileChip === id
                   ? "bg-emerald-500 text-white"
                   : "border border-zinc-200 bg-white text-zinc-700"
@@ -1106,7 +1188,7 @@ export function AdminBookingsPage() {
 
       <div
         ref={tableOuterRef}
-        className="w-full overflow-x-auto rounded-lg border border-zinc-300 bg-white sm:shadow-sm"
+        className="w-full overflow-x-auto rounded-none border border-zinc-300 bg-white sm:rounded-lg sm:shadow-sm"
         style={
           tableScale < 1 && tableScaledHeight
             ? { height: tableScaledHeight, overflowX: "hidden" }
@@ -1163,12 +1245,19 @@ export function AdminBookingsPage() {
                 const canConfirm =
                   b.status === "pending" && b.priceStatus !== "pending";
                 const cancelled = detailStatusOf(b) === "cancelled";
+                const focused = index === focusRowIndex;
                 return (
                   <tr
                     key={b.id}
+                    data-booking-row={b.id}
+                    onClick={() => setFocusRowIndex(index)}
                     className={cn(
-                      "border-b border-zinc-200",
-                      index % 2 === 0 ? "bg-white" : "bg-zinc-50/80"
+                      "border-b border-zinc-200 lg:cursor-default",
+                      focused
+                        ? "bg-amber-50 ring-1 ring-inset ring-amber-300"
+                        : index % 2 === 0
+                          ? "bg-white"
+                          : "bg-zinc-50/80"
                     )}
                   >
                     <td className="sticky left-0 z-10 bg-inherit px-2 py-2 whitespace-nowrap">
@@ -1286,6 +1375,53 @@ export function AdminBookingsPage() {
           </div>
         )}
       </div>
+
+      {/* Mobile helpers — fixed flush above bottom tabs */}
+      {displayRows.length > 0 ? (
+        <>
+          <div className="h-14 lg:hidden" aria-hidden />
+          <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-zinc-200 bg-white px-2 py-1.5 lg:hidden">
+            <div className="mx-auto flex max-w-lg items-center gap-1">
+              <button
+                type="button"
+                aria-label={t("mobileRowPrev")}
+                disabled={focusRowIndex <= 0}
+                onClick={() => moveFocusRow(-1)}
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-800 disabled:opacity-35"
+              >
+                <ChevronUp className="size-5" />
+              </button>
+              <button
+                type="button"
+                aria-label={t("mobileRowNext")}
+                disabled={focusRowIndex >= displayRows.length - 1}
+                onClick={() => moveFocusRow(1)}
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-800 disabled:opacity-35"
+              >
+                <ChevronDown className="size-5" />
+              </button>
+              <div className="min-w-0 flex-1 px-1">
+                <p className="truncate font-mono text-[11px] font-semibold text-zinc-900">
+                  {focusedBooking?.bookingNumber ?? "—"}
+                </p>
+                <p className="truncate text-[10px] text-zinc-500">
+                  {focusRowIndex + 1}/{displayRows.length} · {t("mobileRowHint")}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label={t("mobileRowExpand")}
+                disabled={!focusedBooking}
+                onClick={() => focusedBooking && openDetail(focusedBooking.id)}
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-emerald-500 px-3 text-[11px] font-semibold text-white disabled:opacity-35"
+              >
+                <Expand className="size-3.5" />
+                {t("manageDetail")}
+              </button>
+            </div>
+          </div>
+        </>
+      ) : null}
 
       <Dialog
         open={(detailOpen || !!deepLinkId) && !!selected}
