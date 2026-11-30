@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Pencil, Printer, Trash2 } from "lucide-react";
+import { Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useAdminStore } from "@/lib/admin/store";
 import { dropoffDetailLabel } from "@/lib/data/nearby-hotels";
@@ -51,7 +51,16 @@ export function AdminSchedulePage() {
   const locale = useLocale();
   const bookings = useAdminStore((s) => s.bookings);
   const drivers = useAdminStore((s) => s.drivers);
-  const [day, setDay] = useState(() => new Date().toISOString().slice(0, 10));
+  const today = () => new Date().toISOString().slice(0, 10);
+  const [day, setDay] = useState(today);
+  const isFiltered = day !== today();
+
+  const tableOuterRef = useRef<HTMLDivElement>(null);
+  const tableInnerRef = useRef<HTMLDivElement>(null);
+  const [tableScale, setTableScale] = useState(1);
+  const [tableScaledHeight, setTableScaledHeight] = useState<
+    number | undefined
+  >();
 
   useEffect(() => {
     const current = useAdminStore.getState().bookings;
@@ -76,6 +85,39 @@ export function AdminSchedulePage() {
       )
       .sort((a, b) => a.leg.time.localeCompare(b.leg.time));
   }, [bookings, day]);
+
+  useEffect(() => {
+    const outer = tableOuterRef.current;
+    const inner = tableInnerRef.current;
+    if (!outer || !inner) return;
+
+    const fit = () => {
+      const narrow = window.matchMedia("(max-width: 1023px)").matches;
+      if (!narrow) {
+        setTableScale(1);
+        setTableScaledHeight(undefined);
+        return;
+      }
+      const need = Math.max(inner.scrollWidth, 1);
+      const avail = Math.max(outer.clientWidth, 1);
+      const next = Math.min(1, avail / need);
+      setTableScale(next);
+      setTableScaledHeight(Math.ceil(inner.scrollHeight * next));
+    };
+
+    const raf = window.requestAnimationFrame(fit);
+    const ro = new ResizeObserver(() => {
+      window.requestAnimationFrame(fit);
+    });
+    ro.observe(outer);
+    ro.observe(inner);
+    window.addEventListener("resize", fit);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [jobs]);
 
   const driverName = (id?: string | null) => {
     if (!id) return "—";
@@ -117,50 +159,80 @@ export function AdminSchedulePage() {
           >
             {t("nextDay")}
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-md border-zinc-200 bg-white px-2.5 text-xs"
+            disabled={!isFiltered}
+            onClick={() => setDay(today())}
+          >
+            <RotateCcw className="size-3.5" />
+            {t("clearFilters")}
+          </Button>
           <span className="text-xs font-semibold text-zinc-700">
             {t("scheduleJobCount", { n: jobs.length })}
           </span>
         </div>
       </div>
 
-      <div className="-mx-4 overflow-hidden border-y border-zinc-300 bg-white sm:mx-0 sm:rounded-lg sm:border sm:shadow-sm">
+      <div
+        ref={tableOuterRef}
+        className="w-full overflow-hidden rounded-lg border border-zinc-300 bg-white sm:overflow-x-auto sm:shadow-sm lg:overflow-x-auto"
+        style={
+          tableScale < 1 && tableScaledHeight
+            ? { height: tableScaledHeight }
+            : undefined
+        }
+      >
         {jobs.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-zinc-500">
             {t("emptySchedule")}
           </p>
         ) : (
-          <div className="w-full">
-            <table className="w-full table-fixed border-collapse text-left text-[8px] leading-[1.15] sm:text-[11px]">
+          <div
+            ref={tableInnerRef}
+            className="w-max min-w-full"
+            style={
+              tableScale < 1
+                ? {
+                    transform: `scale(${tableScale})`,
+                    transformOrigin: "top left",
+                  }
+                : undefined
+            }
+          >
+            <table className="w-max min-w-full border-collapse text-left text-[11px] leading-snug sm:text-xs">
               <thead>
-                <tr className="bg-zinc-100 text-[7px] font-semibold tracking-wide text-zinc-600 uppercase sm:text-[10px]">
-                  <th className="w-[14%] border-b border-zinc-300 px-0.5 py-1">
+                <tr className="bg-zinc-100 text-[10px] font-semibold whitespace-nowrap text-zinc-600 sm:text-[11px]">
+                  <th className="border-b border-zinc-300 px-2 py-2">
                     {t("scheduleColOrder")}
                   </th>
-                  <th className="w-[13%] border-b border-zinc-300 px-0.5 py-1">
+                  <th className="border-b border-zinc-300 px-2 py-2">
                     {t("scheduleColFrom")}
                   </th>
-                  <th className="w-[13%] border-b border-zinc-300 px-0.5 py-1">
+                  <th className="border-b border-zinc-300 px-2 py-2">
                     {t("scheduleColTo")}
                   </th>
-                  <th className="w-[12%] border-b border-zinc-300 px-0.5 py-1">
+                  <th className="border-b border-zinc-300 px-2 py-2 whitespace-nowrap">
                     {t("scheduleColPickup")}
                   </th>
-                  <th className="w-[8%] border-b border-zinc-300 px-0.5 py-1">
+                  <th className="border-b border-zinc-300 px-2 py-2">
                     {t("scheduleColFlight")}
                   </th>
-                  <th className="w-[7%] border-b border-zinc-300 px-0.5 py-1">
+                  <th className="border-b border-zinc-300 px-2 py-2">
                     {t("scheduleColCar")}
                   </th>
-                  <th className="w-[6%] border-b border-zinc-300 px-0.5 py-1">
+                  <th className="border-b border-zinc-300 px-2 py-2">
                     {t("scheduleColTrip")}
                   </th>
-                  <th className="w-[9%] border-b border-zinc-300 px-0.5 py-1">
+                  <th className="border-b border-zinc-300 px-2 py-2">
                     {t("scheduleColDriver")}
                   </th>
-                  <th className="w-[10%] border-b border-zinc-300 px-0.5 py-1">
+                  <th className="border-b border-zinc-300 px-2 py-2">
                     {t("scheduleColStatus")}
                   </th>
-                  <th className="w-[8%] border-b border-zinc-300 px-0.5 py-1 text-center">
+                  <th className="border-b border-zinc-300 px-2 py-2 text-center">
                     ·
                   </th>
                 </tr>
@@ -180,7 +252,7 @@ export function AdminSchedulePage() {
                     >
                       <td
                         className={cn(
-                          "truncate px-0.5 py-0.5 font-semibold",
+                          "px-2 py-2 font-semibold whitespace-nowrap",
                           booking.type === "round-trip"
                             ? "text-rose-600"
                             : "text-zinc-900"
@@ -193,63 +265,63 @@ export function AdminSchedulePage() {
                           {booking.bookingNumber}
                         </Link>
                       </td>
-                      <td className="truncate px-0.5 py-0.5 text-zinc-800">
+                      <td className="px-2 py-2 whitespace-nowrap text-zinc-800">
                         {short(leg.fromId)}
                       </td>
                       <td
                         className={cn(
-                          "truncate px-0.5 py-0.5 font-medium",
+                          "px-2 py-2 font-medium whitespace-nowrap",
                           toIsAirport ? "text-rose-600" : "text-zinc-800"
                         )}
                       >
                         {dropoffDetailLabel(leg.toId, leg.hotelName, locale) ||
                           short(leg.toId)}
                       </td>
-                      <td className="truncate px-0.5 py-0.5 text-zinc-800 tabular-nums">
+                      <td className="px-2 py-2 whitespace-nowrap text-zinc-800 tabular-nums">
                         {when}
                       </td>
-                      <td className="truncate px-0.5 py-0.5 text-zinc-700">
+                      <td className="px-2 py-2 whitespace-nowrap text-zinc-700">
                         {booking.flightNumber || "—"}
                       </td>
-                      <td className="truncate px-0.5 py-0.5 font-medium text-zinc-800">
+                      <td className="px-2 py-2 font-medium whitespace-nowrap text-zinc-800">
                         {vehicleShort(leg.vehicleCode)}
                         {booking.passengerCount
                           ? ` · ${t("paxShort", { n: booking.passengerCount })}`
                           : ""}
                       </td>
-                      <td className="px-0.5 py-0.5 font-semibold text-zinc-800">
+                      <td className="px-2 py-2 font-semibold whitespace-nowrap text-zinc-800">
                         {tripCode(booking.type)}
                       </td>
-                      <td className="truncate px-0.5 py-0.5 text-zinc-700">
+                      <td className="px-2 py-2 whitespace-nowrap text-zinc-700">
                         {driverName(booking.driverId)}
                       </td>
-                      <td className="truncate px-0.5 py-0.5">
+                      <td className="px-2 py-2 whitespace-nowrap">
                         <OpsBadge
                           status={booking.opsStatus}
                           label={t(`ops.${booking.opsStatus}`)}
                           compact
                         />
                       </td>
-                      <td className="px-0.5 py-0.5">
-                        <div className="flex items-center justify-center gap-0.5">
+                      <td className="px-2 py-2">
+                        <div className="flex items-center justify-center gap-1">
                           <Link
                             href={`/booking/voucher/?n=${encodeURIComponent(booking.bookingNumber)}`}
                             target="_blank"
-                            className="inline-flex size-4 items-center justify-center rounded bg-emerald-600 text-white sm:size-6"
+                            className="inline-flex size-6 items-center justify-center rounded bg-emerald-600 text-white"
                             title={t("scheduleActionPrint")}
                           >
-                            <Printer className="size-2.5 sm:size-3.5" />
+                            <Printer className="size-3.5" />
                           </Link>
                           <Link
                             href={`/admin/bookings/?confirm=${encodeURIComponent(booking.bookingNumber)}&edit=1`}
-                            className="inline-flex size-4 items-center justify-center rounded bg-amber-500 text-white sm:size-6"
+                            className="inline-flex size-6 items-center justify-center rounded bg-amber-500 text-white"
                             title={t("scheduleActionEdit")}
                           >
-                            <Pencil className="size-2.5 sm:size-3.5" />
+                            <Pencil className="size-3.5" />
                           </Link>
                           <button
                             type="button"
-                            className="inline-flex size-4 items-center justify-center rounded bg-rose-600 text-white sm:size-6"
+                            className="inline-flex size-6 items-center justify-center rounded bg-rose-600 text-white"
                             title={t("scheduleActionCancel")}
                             onClick={() =>
                               useAdminStore
@@ -257,7 +329,7 @@ export function AdminSchedulePage() {
                                 .setOpsStatus(booking.id, "cancelled")
                             }
                           >
-                            <Trash2 className="size-2.5 sm:size-3.5" />
+                            <Trash2 className="size-3.5" />
                           </button>
                         </div>
                       </td>

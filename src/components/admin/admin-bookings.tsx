@@ -505,6 +505,51 @@ export function AdminBookingsPage() {
     activeDateRange.to,
   ]);
 
+  /** Mobile status chips reuse the same desktop table rows. */
+  const displayRows = useMemo(
+    () => filtered.filter((booking) => matchesMobileChip(booking, mobileChip)),
+    [filtered, mobileChip]
+  );
+
+  const tableOuterRef = useRef<HTMLDivElement>(null);
+  const tableInnerRef = useRef<HTMLDivElement>(null);
+  const [tableScale, setTableScale] = useState(1);
+  const [tableScaledHeight, setTableScaledHeight] = useState<number | undefined>();
+
+  useEffect(() => {
+    const outer = tableOuterRef.current;
+    const inner = tableInnerRef.current;
+    if (!outer || !inner) return;
+
+    const fit = () => {
+      const narrow = window.matchMedia("(max-width: 1023px)").matches;
+      if (!narrow) {
+        setTableScale(1);
+        setTableScaledHeight(undefined);
+        return;
+      }
+      // transform does not change layout metrics — use full table width, fit to outer.
+      const need = Math.max(inner.scrollWidth, 1);
+      const avail = Math.max(outer.clientWidth, 1);
+      const next = Math.min(1, avail / need);
+      setTableScale(next);
+      setTableScaledHeight(Math.ceil(inner.scrollHeight * next));
+    };
+
+    const raf = window.requestAnimationFrame(fit);
+    const ro = new ResizeObserver(() => {
+      window.requestAnimationFrame(fit);
+    });
+    ro.observe(outer);
+    ro.observe(inner);
+    window.addEventListener("resize", fit);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [displayRows]);
+
   const deepLinkId = confirmTarget
     ? (bookings.find((b) => b.bookingNumber === confirmTarget)?.id ?? null)
     : null;
@@ -940,6 +985,8 @@ export function AdminBookingsPage() {
             <Download className="size-4" />
           </button>
           <button
+            type="button"
+            aria-label={t("filterStatus")}
             aria-pressed={mobileFiltersOpen}
             onClick={() => setMobileFiltersOpen((open) => !open)}
             className={cn(
@@ -950,24 +997,47 @@ export function AdminBookingsPage() {
             <SlidersHorizontal className="size-4" />
           </button>
         </div>
+        {/* Date filter always visible on mobile — same control as desktop header */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={datePreset}
+            onValueChange={(v) => v && applyDatePreset(v as DatePreset)}
+          >
+            <SelectTrigger className="h-10 min-w-[9.5rem] flex-1 rounded-full border-zinc-200 bg-white px-3 text-xs shadow-sm">
+              <SelectValue placeholder={t("filterDateRange")}>
+                {datePresetLabel}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="latest">{t("filterDateLatest")}</SelectItem>
+              <SelectItem value="today">{t("filterDateToday")}</SelectItem>
+              <SelectItem value="yesterday">{t("filterDateYesterday")}</SelectItem>
+              <SelectItem value="5">{t("filterDateDays", { n: 5 })}</SelectItem>
+              <SelectItem value="7">{t("filterDateDays", { n: 7 })}</SelectItem>
+              <SelectItem value="custom">{t("filterDateCustom")}</SelectItem>
+            </SelectContent>
+          </Select>
+          {datePreset === "custom" ? (
+            <>
+              <Input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                aria-label={t("filterDateFrom")}
+                className="h-10 min-w-[8.5rem] flex-1 rounded-full border-zinc-200 bg-white px-3 text-xs"
+              />
+              <Input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                aria-label={t("filterDateTo")}
+                className="h-10 min-w-[8.5rem] flex-1 rounded-full border-zinc-200 bg-white px-3 text-xs"
+              />
+            </>
+          ) : null}
+        </div>
         {mobileFiltersOpen ? (
           <div className="grid grid-cols-2 gap-2">
-            <Select
-              value={datePreset}
-              onValueChange={(v) => v && applyDatePreset(v as DatePreset)}
-            >
-              <SelectTrigger className="h-10 w-full rounded-full border-zinc-200 bg-white text-xs">
-                <SelectValue>{datePresetLabel}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="latest">{t("filterDateLatest")}</SelectItem>
-                <SelectItem value="today">{t("filterDateToday")}</SelectItem>
-                <SelectItem value="yesterday">{t("filterDateYesterday")}</SelectItem>
-                <SelectItem value="5">{t("filterDateDays", { n: 5 })}</SelectItem>
-                <SelectItem value="7">{t("filterDateDays", { n: 7 })}</SelectItem>
-                <SelectItem value="custom">{t("filterDateCustom")}</SelectItem>
-              </SelectContent>
-            </Select>
             <Select
               value={serviceFilter}
               onValueChange={(v) => v && setServiceFilter(v as BookingService | "all")}
@@ -1005,24 +1075,6 @@ export function AdminBookingsPage() {
                 <SelectItem value="cash">{t("settingsMethod.cash")}</SelectItem>
               </SelectContent>
             </Select>
-            {datePreset === "custom" ? (
-              <>
-                <Input
-                  type="date"
-                  value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                  aria-label={t("filterDateFrom")}
-                  className="h-10 rounded-full border-zinc-200 bg-white px-3 text-xs"
-                />
-                <Input
-                  type="date"
-                  value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                  aria-label={t("filterDateTo")}
-                  className="h-10 rounded-full border-zinc-200 bg-white px-3 text-xs"
-                />
-              </>
-            ) : null}
           </div>
         ) : null}
         <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -1050,166 +1102,37 @@ export function AdminBookingsPage() {
             </button>
           ))}
         </div>
-        {(() => {
-          const mobileRows = filtered.filter((booking) =>
-            matchesMobileChip(booking, mobileChip)
-          );
-          if (mobileRows.length === 0) {
-            return (
-              <p className="rounded-2xl border border-zinc-200 bg-white px-4 py-10 text-center text-sm text-zinc-500">
-                {t("emptyBookings")}
-              </p>
-            );
-          }
-          return (
-            <div className="-mx-1 overflow-x-auto rounded-xl border border-zinc-300 bg-white">
-              <table className="w-max min-w-full border-collapse text-left text-[10px] leading-tight">
-                <thead>
-                  <tr className="bg-zinc-100 text-[9px] font-semibold uppercase tracking-wide text-zinc-600">
-                    <th className="sticky left-0 z-20 border-b border-zinc-300 bg-zinc-100 px-1.5 py-1.5">
-                      #
-                    </th>
-                    <th className="border-b border-zinc-300 px-1.5 py-1.5">{t("scheduleColFrom")}</th>
-                    <th className="border-b border-zinc-300 px-1.5 py-1.5">{t("scheduleColTo")}</th>
-                    <th className="border-b border-zinc-300 px-1.5 py-1.5 whitespace-nowrap">
-                      {t("colPickupFull")}
-                    </th>
-                    <th className="border-b border-zinc-300 px-1.5 py-1.5">{t("scheduleColFlight")}</th>
-                    <th className="border-b border-zinc-300 px-1.5 py-1.5" title={t("colCtype")}>
-                      {t("colCtype")}
-                    </th>
-                    <th className="border-b border-zinc-300 px-1.5 py-1.5">{t("colOwRt")}</th>
-                    <th className="border-b border-zinc-300 px-1.5 py-1.5 text-center" title={t("colVdHint")}>
-                      {t("colVd")}
-                    </th>
-                    <th className="border-b border-zinc-300 px-1.5 py-1.5 text-center" title={t("colVcHint")}>
-                      {t("colVc")}
-                    </th>
-                    <th className="border-b border-zinc-300 px-1 py-1.5 text-center" colSpan={4}>
-                      {t("colActions")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {mobileRows.map((b, index) => {
-                    const row = opsRow(b, locale);
-                    const canConfirm =
-                      b.status === "pending" && b.priceStatus !== "pending";
-                    const cancelled = detailStatusOf(b) === "cancelled";
-                    return (
-                      <tr
-                        key={b.id}
-                        className={cn(
-                          "border-b border-zinc-200",
-                          index % 2 === 0 ? "bg-white" : "bg-zinc-50"
-                        )}
-                      >
-                        <td className="sticky left-0 z-10 bg-inherit px-1.5 py-1.5">
-                          <button
-                            type="button"
-                            className={cn(
-                              "max-w-[7.5rem] truncate text-left font-semibold underline decoration-zinc-300 underline-offset-2",
-                              b.type === "round-trip" ? "text-rose-600" : "text-sky-700"
-                            )}
-                            onClick={() => openDetail(b.id)}
-                          >
-                            {b.bookingNumber}
-                          </button>
-                        </td>
-                        <td className="max-w-[6.5rem] truncate px-1.5 py-1.5 text-zinc-800">
-                          {row.from}
-                        </td>
-                        <td
-                          className={cn(
-                            "max-w-[6.5rem] truncate px-1.5 py-1.5 font-medium",
-                            row.toIsAirport ? "text-rose-600" : "text-zinc-800"
-                          )}
-                        >
-                          {row.to}
-                        </td>
-                        <td className="whitespace-nowrap px-1.5 py-1.5 tabular-nums text-zinc-800">
-                          {row.whenFull}
-                        </td>
-                        <td className="max-w-[4.5rem] truncate px-1.5 py-1.5 text-zinc-700">
-                          {row.flight}
-                        </td>
-                        <td className="px-1.5 py-1.5 font-semibold text-zinc-800">{row.ctype}</td>
-                        <td className="px-1.5 py-1.5 font-semibold text-zinc-800">{row.trip}</td>
-                        <td className="px-1.5 py-1.5 text-center font-semibold text-amber-600 tabular-nums">
-                          {row.vd}
-                        </td>
-                        <td className="px-1.5 py-1.5 text-center font-semibold text-rose-600 tabular-nums">
-                          {row.vc}
-                        </td>
-                        <td className="px-0.5 py-1.5">
-                          <button
-                            type="button"
-                            disabled={!canConfirm || cancelled}
-                            title={t("approveBooking")}
-                            aria-label={t("approveBooking")}
-                            className="inline-flex size-5 items-center justify-center rounded bg-emerald-600 text-white disabled:opacity-30"
-                            onClick={() => approveBooking(b)}
-                          >
-                            <Check className="size-3" />
-                          </button>
-                        </td>
-                        <td className="px-0.5 py-1.5">
-                          <button
-                            type="button"
-                            disabled={cancelled}
-                            title={t("detailCancelled")}
-                            aria-label={t("detailCancelled")}
-                            className="inline-flex size-5 items-center justify-center rounded bg-rose-600 text-white disabled:opacity-30"
-                            onClick={() => setOpsStatus(b.id, "cancelled")}
-                          >
-                            <X className="size-3" />
-                          </button>
-                        </td>
-                        <td className="px-0.5 py-1.5">
-                          <button
-                            type="button"
-                            title={t("editBooking")}
-                            aria-label={t("editBooking")}
-                            className="inline-flex size-5 items-center justify-center rounded bg-amber-400 text-zinc-900"
-                            onClick={() => {
-                              openDetail(b.id);
-                              setEditing(true);
-                            }}
-                          >
-                            <Pencil className="size-3" />
-                          </button>
-                        </td>
-                        <td className="px-0.5 py-1.5 pr-1.5">
-                          <a
-                            href={`/booking/voucher/?n=${encodeURIComponent(b.bookingNumber)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title={t("scheduleActionPrint")}
-                            aria-label={t("scheduleActionPrint")}
-                            className="inline-flex size-5 items-center justify-center rounded bg-rose-500 text-white"
-                          >
-                            <FileText className="size-3" />
-                          </a>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          );
-        })()}
       </div>
 
-      <div className="-mx-4 hidden overflow-x-auto border-y border-zinc-300 bg-white sm:mx-0 sm:rounded-lg sm:border sm:shadow-sm lg:block">
-        {filtered.length === 0 ? (
+      <div
+        ref={tableOuterRef}
+        className="w-full overflow-x-auto rounded-lg border border-zinc-300 bg-white sm:shadow-sm"
+        style={
+          tableScale < 1 && tableScaledHeight
+            ? { height: tableScaledHeight, overflowX: "hidden" }
+            : undefined
+        }
+      >
+        {displayRows.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-zinc-500">
             {t("emptyBookings")}
           </p>
         ) : (
-          <table className="w-max min-w-full border-collapse text-left text-xs leading-snug">
+          <div
+            ref={tableInnerRef}
+            className="w-max min-w-full"
+            style={
+              tableScale < 1
+                ? {
+                    transform: `scale(${tableScale})`,
+                    transformOrigin: "top left",
+                  }
+                : undefined
+            }
+          >
+          <table className="w-max min-w-full border-collapse text-left text-[11px] leading-snug sm:text-xs">
             <thead>
-              <tr className="bg-zinc-100 text-[11px] font-semibold text-zinc-600">
+              <tr className="bg-zinc-100 text-[10px] font-semibold whitespace-nowrap text-zinc-600 sm:text-[11px]">
                 <th className="sticky left-0 z-20 border-b border-zinc-300 bg-zinc-100 px-2 py-2">
                   {t("colBooking")}
                 </th>
@@ -1235,7 +1158,7 @@ export function AdminBookingsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((b, index) => {
+              {displayRows.map((b, index) => {
                 const row = opsRow(b, locale);
                 const canConfirm =
                   b.status === "pending" && b.priceStatus !== "pending";
@@ -1248,11 +1171,11 @@ export function AdminBookingsPage() {
                       index % 2 === 0 ? "bg-white" : "bg-zinc-50/80"
                     )}
                   >
-                    <td className="sticky left-0 z-10 bg-inherit px-2 py-2">
+                    <td className="sticky left-0 z-10 bg-inherit px-2 py-2 whitespace-nowrap">
                       <button
                         type="button"
                         className={cn(
-                          "max-w-[9rem] truncate text-left font-semibold underline decoration-zinc-300 underline-offset-2 hover:decoration-zinc-900",
+                          "text-left font-semibold underline decoration-zinc-300 underline-offset-2 hover:decoration-zinc-900",
                           b.type === "round-trip" ? "text-rose-600" : "text-sky-700"
                         )}
                         onClick={() => openDetail(b.id)}
@@ -1260,38 +1183,49 @@ export function AdminBookingsPage() {
                         {b.bookingNumber}
                       </button>
                     </td>
-                    <td className="max-w-[8rem] truncate px-2 py-2 text-zinc-800">{row.from}</td>
+                    <td
+                      className="px-2 py-2 whitespace-nowrap text-zinc-800 lg:max-w-[10rem] lg:truncate"
+                      title={row.from}
+                    >
+                      {row.from}
+                    </td>
                     <td
                       className={cn(
-                        "max-w-[8rem] truncate px-2 py-2 font-medium",
+                        "px-2 py-2 font-medium whitespace-nowrap lg:max-w-[10rem] lg:truncate",
                         row.toIsAirport ? "text-rose-600" : "text-zinc-800"
                       )}
+                      title={row.to}
                     >
                       {row.to}
                     </td>
                     <td className="whitespace-nowrap px-2 py-2 tabular-nums text-zinc-800">
                       {row.whenFull}
                     </td>
-                    <td className="max-w-[5rem] truncate px-2 py-2 text-zinc-700">{row.flight}</td>
-                    <td className="px-2 py-2 font-semibold text-zinc-800">{row.ctype}</td>
-                    <td className="px-2 py-2 font-semibold text-zinc-800">{row.trip}</td>
+                    <td
+                      className="px-2 py-2 whitespace-nowrap text-zinc-700 lg:max-w-[4.5rem] lg:truncate"
+                      title={row.flight}
+                    >
+                      {row.flight}
+                    </td>
+                    <td className="px-2 py-2 font-semibold whitespace-nowrap text-zinc-800">{row.ctype}</td>
+                    <td className="px-2 py-2 font-semibold whitespace-nowrap text-zinc-800">{row.trip}</td>
                     <td className="px-2 py-2 text-center font-semibold text-amber-600 tabular-nums">
                       {row.vd}
                     </td>
                     <td className="px-2 py-2 text-center font-semibold text-rose-600 tabular-nums">
                       {row.vc}
                     </td>
-                    <td className="px-2 py-2">
+                    <td className="px-2 py-2 whitespace-nowrap">
                       <span
                         className={cn(
-                          "inline-flex max-w-full items-center gap-1 truncate rounded-full px-1.5 py-0.5 text-[11px] font-medium ring-1",
+                          "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium ring-1",
                           STATUS_STYLE[detailStatusOf(b)].trigger
                         )}
                       >
                         {statusLabel(detailStatusOf(b))}
                       </span>
                     </td>
-                    <td className="px-2 py-2 text-right font-semibold tabular-nums text-zinc-950">
+                    <td className="px-2 py-2 text-right font-semibold whitespace-nowrap tabular-nums text-zinc-950">
                       {money(b.totalPrice)}
                     </td>
                     <td className="px-0.5 py-2">
@@ -1349,6 +1283,7 @@ export function AdminBookingsPage() {
               })}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 

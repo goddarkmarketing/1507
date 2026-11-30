@@ -168,7 +168,10 @@
     "travelInfoDesc": "Guides for Ao Nang, Railay, Phi Phi, and Krabi–Phuket.",
     "reviewMarqueeTitle": "Customer Reviews",
     "reviewHintMobile": "Swipe or tap arrows · tap photo to enlarge",
-    "reviewHintDesktop": "Hover to pause · click to enlarge"
+    "reviewHintDesktop": "Hover to pause · click to enlarge",
+    "thanksTitle": "Thank you for trusting us",
+    "thanksSubtitle": "Messages from guests who booked with us — real customers, real journeys",
+    "thanksHint": "Tap a photo to enlarge · browse previous and next in the lightbox"
   },
   "PriceChecker": {
     "title": "Price Checker",
@@ -1523,6 +1526,7 @@
     "scheduleSubtitle": "Trips by pickup date and time — dense ops table for mobile.",
     "prevDay": "Previous",
     "nextDay": "Next",
+    "clearFilters": "Clear filters",
     "emptySchedule": "No trips on this day.",
     "scheduleColOrder": "Order #",
     "scheduleColFrom": "From",

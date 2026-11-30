@@ -39,6 +39,14 @@ const NAV_MAIN = [
   { href: "/admin/vehicles", key: "vehicles", icon: Truck },
 ] as const;
 
+/** Frequent ops — fixed bottom tabs on mobile */
+const NAV_BOTTOM = [
+  { href: "/admin/dashboard", key: "dashboard", icon: LayoutDashboard },
+  { href: "/admin/bookings", key: "bookings", icon: ClipboardList },
+  { href: "/admin/payments", key: "payments", icon: CreditCard },
+  { href: "/admin/schedule", key: "schedule", icon: CalendarDays },
+] as const;
+
 const NAV_TEAM = [
   { href: "/admin/drivers", key: "drivers", icon: Car },
   { href: "/admin/customers", key: "customers", icon: Users },
@@ -390,6 +398,8 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
     </div>
   );
 
+  const bottomItems = NAV_BOTTOM.filter((item) => canSee(staffRole, item.href));
+
   return (
     <div className="min-h-svh bg-white lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-svh border-r border-zinc-200/80 bg-white lg:block">
@@ -433,10 +443,66 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <div className="w-full flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12 xl:px-10">
+        <div className="w-full flex-1 px-4 py-8 pb-[calc(5.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-10 lg:px-8 lg:py-12 lg:pb-12 xl:px-10">
           {children}
         </div>
       </div>
+
+      {bottomItems.length > 0 ? (
+        <nav
+          aria-label={t("navGroupOps")}
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+        >
+          <ul className="mx-auto grid h-[3.75rem] max-w-lg grid-cols-4">
+            {bottomItems.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item.href);
+              const badge =
+                item.href === "/admin/bookings" ? unseenBookings : undefined;
+              const showBadge = typeof badge === "number" && badge > 0;
+              return (
+                <li key={item.href} className="min-w-0">
+                  <Link
+                    href={item.href}
+                    onClick={() => {
+                      if (item.href === "/admin/bookings") {
+                        markBookingsMenuSeen();
+                      }
+                    }}
+                    className={cn(
+                      "relative flex h-full flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium",
+                      active ? "text-zinc-950" : "text-zinc-500"
+                    )}
+                  >
+                    <span className="relative">
+                      <Icon
+                        className={cn(
+                          "size-[1.35rem]",
+                          active ? "text-amber-600" : "text-zinc-400"
+                        )}
+                      />
+                      {showBadge ? (
+                        <span className="absolute -top-1.5 -right-2.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-semibold text-white tabular-nums">
+                          {badge > 99 ? "99+" : badge}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="max-w-full truncate">
+                      {t(`nav.${item.key}`)}
+                    </span>
+                    {active ? (
+                      <span
+                        aria-hidden
+                        className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-amber-500"
+                      />
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      ) : null}
     </div>
   );
 }

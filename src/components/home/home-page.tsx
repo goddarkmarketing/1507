@@ -37,6 +37,7 @@ import {
 import { PriceChecker } from "@/components/home/price-checker";
 import { HeroCarSlider } from "@/components/home/hero-car-slider";
 import { ReviewMarquee } from "@/components/home/review-marquee";
+import { CustomerThanksMasonry } from "@/components/home/customer-thanks-masonry";
 import { HomeFleet } from "@/components/home/home-fleet";
 import { HomeArticles } from "@/components/home/home-articles";
 import { HomeReviews } from "@/components/home/home-reviews";
@@ -266,6 +267,8 @@ export function HomePage() {
       </section>
 
       <ReviewMarquee />
+
+      <CustomerThanksMasonry />
 
       <section className="bg-background py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

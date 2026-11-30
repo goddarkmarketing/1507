@@ -14,16 +14,66 @@ import {
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useAdminStore } from "@/lib/admin/store";
-import type { OpsStatus } from "@/lib/admin/types";
+import type { AdminBooking, OpsStatus } from "@/lib/admin/types";
 import {
   bookingCollectedAmount,
   bookingDisplayAmount,
 } from "@/lib/admin/booking-money";
 import { money, OPS_STATUSES, OpsBadge, useRouteLabel } from "@/components/admin/admin-ui";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
+type DatePreset = "latest" | "today" | "yesterday" | "5" | "7" | "custom";
+
 type StatTone = "amber" | "rose" | "sky" | "violet" | "emerald" | "gold";
+
+function localYmd(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function dayOffset(offset: number) {
+  const date = new Date();
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() + offset);
+  return localYmd(date);
+}
+
+function recentRange(days: number): { from: string; to: string } {
+  const end = new Date();
+  end.setHours(12, 0, 0, 0);
+  const start = new Date(end);
+  start.setDate(start.getDate() - (days - 1));
+  return { from: localYmd(start), to: localYmd(end) };
+}
+
+function bookingMatchesDateRange(
+  booking: AdminBooking,
+  from: string,
+  to: string
+) {
+  if (!from && !to) return true;
+  const start = from || to;
+  const end = to || from;
+  const days = new Set<string>();
+  for (const leg of booking.legs ?? []) {
+    if (leg.date) days.add(leg.date);
+  }
+  if (booking.createdAt) days.add(booking.createdAt.slice(0, 10));
+  for (const day of days) {
+    if (day >= start && day <= end) return true;
+  }
+  return false;
+}
 
 const toneClass: Record<
   StatTone,
@@ -68,8 +118,68 @@ export function AdminDashboard() {
   const routeLabel = useRouteLabel();
 
   const [query, setQuery] = useState("");
-  const [dateFilter, setDateFilter] = useState("");
+  const [datePreset, setDatePreset] = useState<DatePreset>("latest");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [statusFilter, setStatusFilter] = useState<OpsStatus | "all">("all");
+
+  const activeDateRange = useMemo(() => {
+    if (datePreset === "today") {
+      const day = dayOffset(0);
+      return { from: day, to: day };
+    }
+    if (datePreset === "yesterday") {
+      const day = dayOffset(-1);
+      return { from: day, to: day };
+    }
+    if (datePreset === "5") return recentRange(5);
+    if (datePreset === "7") return recentRange(7);
+    if (datePreset === "custom") return { from: dateFrom, to: dateTo };
+    return { from: "", to: "" };
+  }, [datePreset, dateFrom, dateTo]);
+
+  const applyDatePreset = (preset: DatePreset) => {
+    setDatePreset(preset);
+    if (preset === "today") {
+      const day = dayOffset(0);
+      setDateFrom(day);
+      setDateTo(day);
+      return;
+    }
+    if (preset === "yesterday") {
+      const day = dayOffset(-1);
+      setDateFrom(day);
+      setDateTo(day);
+      return;
+    }
+    if (preset === "5" || preset === "7") {
+      const range = recentRange(Number(preset));
+      setDateFrom(range.from);
+      setDateTo(range.to);
+      return;
+    }
+    if (preset === "latest") {
+      setDateFrom("");
+      setDateTo("");
+      return;
+    }
+    if (preset === "custom" && !dateFrom && !dateTo) {
+      const today = localYmd();
+      setDateFrom(today);
+      setDateTo(today);
+    }
+  };
+
+  const datePresetLabel =
+    datePreset === "latest"
+      ? t("filterDateLatest")
+      : datePreset === "today"
+        ? t("filterDateToday")
+        : datePreset === "yesterday"
+          ? t("filterDateYesterday")
+          : datePreset === "custom"
+            ? t("filterDateCustom")
+            : t("filterDateDays", { n: Number(datePreset) });
 
   const stats = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -106,10 +216,14 @@ export function AdminDashboard() {
       })
       .filter((b) => {
         if (statusFilter !== "all" && b.opsStatus !== statusFilter) return false;
-        if (dateFilter) {
-          const hitDate = b.legs.some((l) => l.date === dateFilter);
-          const createdDay = b.createdAt?.slice(0, 10) === dateFilter;
-          if (!hitDate && !createdDay) return false;
+        if (
+          !bookingMatchesDateRange(
+            b,
+            activeDateRange.from,
+            activeDateRange.to
+          )
+        ) {
+          return false;
         }
         if (!q) return true;
         return (
@@ -120,7 +234,13 @@ export function AdminDashboard() {
         );
       })
       .slice(0, 10);
-  }, [bookings, query, dateFilter, statusFilter]);
+  }, [
+    bookings,
+    query,
+    statusFilter,
+    activeDateRange.from,
+    activeDateRange.to,
+  ]);
 
   const statItems: {
     key: string;
@@ -258,31 +378,70 @@ export function AdminDashboard() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("searchBookings")}
-                className="h-10 rounded-xl border-zinc-200 bg-zinc-50/80 pl-9"
+                className="h-11 min-h-11 rounded-xl border-zinc-200 bg-zinc-50/80 pl-9 shadow-none"
               />
             </div>
-            <Input
-              type="date"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-              className="h-10 rounded-xl border-zinc-200 bg-zinc-50/80"
-              aria-label={t("filterDate")}
-            />
-            <select
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as OpsStatus | "all")
-              }
-              className="h-10 rounded-xl border border-zinc-200 bg-zinc-50/80 px-3 text-sm text-zinc-800 outline-none focus:border-zinc-300 focus:ring-2 focus:ring-amber-200/70"
-              aria-label={t("filterStatus")}
+            <Select
+              value={datePreset}
+              onValueChange={(v) => v && applyDatePreset(v as DatePreset)}
             >
-              <option value="all">{t("filterAll")}</option>
-              {OPS_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {t(`ops.${status}`)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger className="h-11 min-h-11 w-full rounded-xl border-zinc-200 bg-zinc-50/80 text-sm shadow-none data-[size=default]:h-11">
+                <SelectValue placeholder={t("filterDateRange")}>
+                  {datePresetLabel}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="latest">{t("filterDateLatest")}</SelectItem>
+                <SelectItem value="today">{t("filterDateToday")}</SelectItem>
+                <SelectItem value="yesterday">{t("filterDateYesterday")}</SelectItem>
+                <SelectItem value="5">{t("filterDateDays", { n: 5 })}</SelectItem>
+                <SelectItem value="7">{t("filterDateDays", { n: 7 })}</SelectItem>
+                <SelectItem value="custom">{t("filterDateCustom")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select
+              value={statusFilter}
+              onValueChange={(v) =>
+                v && setStatusFilter(v as OpsStatus | "all")
+              }
+            >
+              <SelectTrigger
+                className="h-11 min-h-11 w-full rounded-xl border-zinc-200 bg-zinc-50/80 text-sm shadow-none data-[size=default]:h-11"
+                aria-label={t("filterStatus")}
+              >
+                <SelectValue>
+                  {statusFilter === "all"
+                    ? t("filterAll")
+                    : t(`ops.${statusFilter}`)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("filterAll")}</SelectItem>
+                {OPS_STATUSES.map((status) => (
+                  <SelectItem key={status} value={status}>
+                    {t(`ops.${status}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {datePreset === "custom" ? (
+              <>
+                <Input
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="h-11 min-h-11 rounded-xl border-zinc-200 bg-zinc-50/80 shadow-none"
+                  aria-label={t("filterDateFrom")}
+                />
+                <Input
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="h-11 min-h-11 rounded-xl border-zinc-200 bg-zinc-50/80 shadow-none"
+                  aria-label={t("filterDateTo")}
+                />
+              </>
+            ) : null}
           </div>
         </div>
 
@@ -291,41 +450,49 @@ export function AdminDashboard() {
             {t("recentEmpty")}
           </p>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="space-y-2.5 px-3 pb-4 pt-1 sm:space-y-0 sm:divide-y sm:divide-zinc-100 sm:px-0 sm:pb-0 sm:pt-0">
             {filteredRecent.map((b) => {
               const leg = b.legs[0];
               const when = leg
                 ? `${leg.date}${leg.time ? ` · ${leg.time}` : ""}`
                 : b.createdAt?.slice(0, 16).replace("T", " ") || "—";
+              const href = `/admin/bookings/?confirm=${encodeURIComponent(b.bookingNumber)}`;
               return (
-                <li
-                  key={b.id}
-                  className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium text-zinc-950">
-                        #{b.bookingNumber}
-                      </p>
-                      <OpsBadge
-                        status={b.opsStatus}
-                        label={t(`ops.${b.opsStatus}`)}
-                      />
+                <li key={b.id}>
+                  <Link
+                    href={href}
+                    className={cn(
+                      "block rounded-2xl border border-zinc-200/90 bg-zinc-50/60 p-3.5 transition hover:border-zinc-300 hover:bg-white",
+                      "sm:rounded-none sm:border-0 sm:bg-transparent sm:px-6 sm:py-5 sm:hover:bg-zinc-50/80"
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-[13px] font-semibold tracking-tight text-zinc-950">
+                          #{b.bookingNumber}
+                        </p>
+                        <p className="text-sm font-medium text-zinc-800">
+                          {b.customerName || "—"}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1.5">
+                        <OpsBadge
+                          status={b.opsStatus}
+                          label={t(`ops.${b.opsStatus}`)}
+                        />
+                        <p className="text-sm font-semibold tabular-nums text-zinc-950">
+                          {money(bookingDisplayAmount(b))}
+                        </p>
+                      </div>
                     </div>
-                    <p className="truncate text-sm text-zinc-500">
-                      {b.customerName}
-                      <span className="mx-1.5 text-zinc-300">·</span>
+                    <p className="mt-2.5 text-[13px] leading-snug text-zinc-600">
                       {routeLabel(b)}
                     </p>
-                    <p className="text-xs tabular-nums text-zinc-400">
-                      {t("pickupAt")}: {when}
+                    <p className="mt-1.5 text-xs tabular-nums text-zinc-500">
+                      {t("pickupAt")}{" "}
+                      <span className="font-medium text-zinc-700">{when}</span>
                     </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-4">
-                    <p className="min-w-[4.5rem] text-right text-sm font-semibold tabular-nums text-zinc-950">
-                      {money(bookingDisplayAmount(b))}
-                    </p>
-                  </div>
+                  </Link>
                 </li>
               );
             })}
