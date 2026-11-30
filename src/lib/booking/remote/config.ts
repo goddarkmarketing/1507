@@ -37,13 +37,14 @@ export function getPublicSiteUrl(): string {
   return "https://www.krabilinkstaxi.com";
 }
 
-export function voucherUrl(bookingNumber: string, locale = "th"): string {
+/** Customer-facing booking links always use English, regardless of booking UI locale. */
+export function voucherUrl(bookingNumber: string, locale = "en"): string {
   const base = getPublicSiteUrl();
   const pathBase = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   return `${base}${pathBase}/${locale}/booking/voucher/?n=${encodeURIComponent(bookingNumber)}`;
 }
 
-export function statusUrl(locale = "th"): string {
+export function statusUrl(locale = "en"): string {
   const base = getPublicSiteUrl();
   const pathBase = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   return `${base}${pathBase}/${locale}/booking/status/`;

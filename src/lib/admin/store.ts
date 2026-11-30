@@ -220,9 +220,9 @@ export const useAdminStore = create<AdminState>()(
             void patchRemoteBooking(updated).then((result) => {
               if (!result.ok) return;
               if (approved) {
-                void notifyCustomerVoucherEmail(updated, "th", "approved");
+                void notifyCustomerVoucherEmail(updated, "en", "approved");
               } else if (options?.emailCustomer && updated.customerEmail) {
-                void notifyCustomerVoucherEmail(updated, "th", "updated");
+                void notifyCustomerVoucherEmail(updated, "en", "updated");
               }
             });
           }
@@ -300,7 +300,7 @@ export const useAdminStore = create<AdminState>()(
         });
         const updated = get().bookings.find((item) => item.id === bookingId);
         if (!updated) return { ok: false, error: "missing" };
-        await notifyCustomerVoucherEmail(updated, "th", "quote-ready");
+        await notifyCustomerVoucherEmail(updated, "en", "quote-ready");
         return { ok: true };
       },
 

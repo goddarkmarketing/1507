@@ -1406,11 +1406,11 @@ export function AdminBookingsPage() {
                       size="sm"
                       className="w-fit gap-1.5 border-emerald-200 text-emerald-800"
                       onClick={() => {
-                        const link = voucherUrl(selected.bookingNumber, "th");
+                        const link = voucherUrl(selected.bookingNumber, "en");
                         const text = [
                           `Krabi Links Taxi`,
-                          `สวัสดีค่ะ คุณ${selected.customerName}`,
-                          `ลิงก์ใบจอง / e-Voucher: ${selected.bookingNumber}`,
+                          `Hello ${selected.customerName},`,
+                          `Your e-Voucher / booking link: ${selected.bookingNumber}`,
                           link,
                         ].join("\n");
                         window.open(

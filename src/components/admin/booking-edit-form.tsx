@@ -60,9 +60,8 @@ function updateMessage(
   return [
     `Krabi Links Taxi`,
     `Hello ${name}, your booking ${bookingNumber} has been updated.`,
-    `สวัสดีค่ะ คุณ${name} การจอง ${bookingNumber} ได้รับการแก้ไขแล้ว`,
     ...lines,
-    total > 0 ? `Total / ราคา: ${money(total)}` : "",
+    total > 0 ? `Total: ${money(total)}` : "",
     `Voucher: ${voucherUrl(bookingNumber, "en")}`,
   ]
     .filter(Boolean)
@@ -83,14 +82,14 @@ function depositMessage(
   const promptPay = getPromptPay();
   return [
     `Krabi Links Taxi · Deposit request`,
-    `สวัสดีค่ะ คุณ${name}`,
-    `การจอง ${bookingNumber}`,
-    `ราคาหลังส่วนลด ${money(total)}`,
-    `มัดจำที่ต้องโอนตอนนี้ ${money(deposit)}`,
-    `ส่วนต่างจ่ายภายหลัง ${money(balance)}`,
+    `Hello ${name},`,
+    `Booking ${bookingNumber}`,
+    `Total after discount: ${money(total)}`,
+    `Deposit due now: ${money(deposit)}`,
+    `Balance later: ${money(balance)}`,
     promptPay.id ? `PromptPay: ${promptPay.id} (${promptPay.accountName})` : "",
-    banks ? `โอนธนาคาร:\n${banks}` : "",
-    `หลังโอนแล้ว แจ้งแอดมิน หรือตรวจสถานะที่ ${statusUrl("th")}`,
+    banks ? `Bank transfer:\n${banks}` : "",
+    `After payment, reply to us or check status at ${statusUrl("en")}`,
     `Booking no. ${bookingNumber}`,
   ]
     .filter(Boolean)

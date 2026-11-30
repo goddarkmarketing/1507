@@ -29,7 +29,7 @@ function escapeHtml(value: string) {
 
 function emailShell(inner: string) {
   return `<!DOCTYPE html>
-<html lang="th">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -92,61 +92,61 @@ function customerEmailHtml(opts: {
   const price =
     opts.totalPrice > 0
       ? `฿${opts.totalPrice.toLocaleString("en-US")}`
-      : "รอตรวจสอบราคา";
+      : "Price pending review";
   const quote = opts.kind === "quote-request";
   const ready = opts.kind === "quote-ready";
   const approved = opts.kind === "approved";
   const updated = opts.kind === "updated";
   const title = quote
-    ? "ได้รับคำขอแล้ว — รอตรวจสอบราคา"
+    ? "Request received — price under review"
     : ready
-      ? "ได้ราคาแล้ว — รายละเอียดการเดินทาง"
+      ? "Quoted price ready — trip details"
       : approved
-        ? "ยืนยันการจองแล้ว — ใบจองพร้อมใช้งาน"
+        ? "Booking confirmed — voucher ready"
         : updated
-          ? "อัปเดตรายละเอียดการจองแล้ว"
-          : "ได้รับคำขอจองแล้ว — รอผู้ดูแลยืนยัน";
+          ? "Your booking details were updated"
+          : "Booking request received — awaiting confirmation";
   const intro = quote
-    ? "เส้นทางนี้ยังไม่มีราคาในระบบ กรุณารอทีมงานตรวจสอบ ยังไม่ต้องชำระเงิน"
+    ? "This route has no fixed fare in our system yet. Our team will review the price. Please do not pay until you hear from us."
     : ready
-      ? "ทีมงานตรวจราคาให้แล้ว รายละเอียดอยู่ด้านล่าง กรุณาเก็บอีเมลนี้ไว้"
+      ? "Our team has prepared a quoted price. Details are below — please keep this email for your records."
       : approved
-        ? "ผู้ดูแลยืนยันการจองของคุณแล้ว เปิดใบจอง (e-Voucher) จากปุ่มด้านล่าง และแสดงให้คนขับในวันเดินทาง"
+        ? "Your booking is confirmed. Open your e-Voucher with the button below and show it to your driver on travel day."
         : updated
-          ? "ทีมงานได้แก้ไขรายละเอียดการจองของคุณ กรุณาตรวจสอบข้อมูลล่าสุดด้านล่าง"
-          : "เราบันทึกคำขอของคุณแล้ว ผู้ดูแลจะตรวจสอบและยืนยันก่อน แล้วจะส่งใบจองให้ทางอีเมลนี้";
+          ? "Our team updated your booking details. Please review the latest information below."
+          : "We received your booking request. Our team will review and confirm it, then send your voucher to this email.";
   const steps = updated
     ? [
-        "ตรวจสอบวัน เวลา จุดรับ-ส่ง และราคาล่าสุดด้านบน",
-        "เปิดใบจองจากปุ่มด้านล่าง ใบจองแสดงข้อมูลที่แก้ไขแล้ว",
-        "หากข้อมูลไม่ถูกต้อง ตอบกลับอีเมลนี้หรือติดต่อ 088 443 3309",
+        "Check the latest date, time, pickup/drop-off, and price above",
+        "Open the voucher below — it shows the updated details",
+        "If anything looks wrong, reply to this email or contact +66 88 443 3309",
       ]
     : approved
     ? [
-        "การจองได้รับการยืนยันแล้ว",
-        "เปิดใบจองจากปุ่มด้านล่าง บันทึกหรือพิมพ์เก็บไว้",
-        "แสดงใบจองให้คนขับในวันเดินทาง",
-        "หากต้องการเปลี่ยนรายละเอียด ตอบกลับอีเมลนี้",
+        "Your booking is confirmed",
+        "Open the voucher below and save or print it",
+        "Show the voucher to your driver on travel day",
+        "To change details, reply to this email",
       ]
     : quote
     ? [
-        "ระบบบันทึกคำขอและเลขที่จองให้แล้ว",
-        "ทีมงานจะตรวจสอบราคาเส้นทางนี้",
-        "กรุณารออีเมลตอบกลับ ยังไม่ต้องโอนเงิน",
-        "เมื่อได้ราคา เราจะส่งรายละเอียดกลับมาที่อีเมลนี้",
+        "We saved your request and booking number",
+        "Our team will review the fare for this route",
+        "Please wait for our reply — no payment is needed yet",
+        "When the price is ready, we will email you the details",
       ]
     : ready
       ? [
-          `ราคาที่ตรวจสอบแล้วคือ ${escapeHtml(price)}`,
-          "เปิดหน้าติดตามเพื่อดูเส้นทาง วันเวลา และประเภทรถ",
-          "หากต้องการยืนยันหรือเปลี่ยนรายละเอียด ตอบกลับอีเมลนี้",
-          "ทีมงานจะติดต่อเรื่องคนขับหลังยืนยัน",
+          `Quoted price: ${escapeHtml(price)}`,
+          "Open the tracking page for route, date/time, and vehicle type",
+          "To confirm or change details, reply to this email",
+          "We will arrange a driver after confirmation",
         ]
       : [
-          "บันทึกคำขอของคุณแล้ว ใช้เลขที่จองด้านล่างในการติดตาม",
-          "ผู้ดูแลจะตรวจสอบรายละเอียดและยืนยันการจอง",
-          "เมื่อยืนยันแล้ว เราจะส่งใบจองให้ทางอีเมลนี้",
-          "เปิดหน้าติดตามสถานะได้จากปุ่มด้านล่าง",
+          "Your request is saved — use the booking number below to track it",
+          "Our team will review the details and confirm the booking",
+          "Once confirmed, we will send your voucher to this email",
+          "Open the tracking page with the button below",
         ];
   return emailShell(`
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e4e4e7;">
@@ -158,16 +158,16 @@ function customerEmailHtml(opts: {
           </tr>
           <tr>
             <td style="padding:28px;">
-              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#3f3f46;">สวัสดีคุณ <strong style="color:#18181b;">${name}</strong>,</p>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#3f3f46;">Hello <strong style="color:#18181b;">${name}</strong>,</p>
               <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#3f3f46;">${intro}</p>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fafafa;border:1px solid #ececef;border-radius:12px;">
                 <tr>
                   <td style="padding:16px 18px;">
-                    <p style="margin:0 0 4px;font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:0.06em;">เลขที่จอง</p>
+                    <p style="margin:0 0 4px;font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:0.06em;">Booking no.</p>
                     <p style="margin:0 0 14px;font-size:20px;font-weight:700;color:#18181b;letter-spacing:0.02em;">${bookingNumber}</p>
-                    <p style="margin:0 0 4px;font-size:12px;color:#71717a;">รายละเอียด</p>
+                    <p style="margin:0 0 4px;font-size:12px;color:#71717a;">Trip details</p>
                     <p style="margin:0 0 14px;font-size:14px;line-height:1.5;color:#18181b;">${trip}</p>
-                    <p style="margin:0 0 4px;font-size:12px;color:#71717a;">ราคา</p>
+                    <p style="margin:0 0 4px;font-size:12px;color:#71717a;">Price</p>
                     <p style="margin:0;font-size:16px;font-weight:700;color:#18181b;">${escapeHtml(price)}</p>
                   </td>
                 </tr>
@@ -176,7 +176,7 @@ function customerEmailHtml(opts: {
                 ${stepList(steps)}
               </table>
               <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 8px;">
-                <tr><td>${primaryButton(opts.voucherUrl, quote ? "ดูคำขอ" : approved || updated ? "เปิดใบจอง" : "เปิดหน้าติดตาม")}</td></tr>
+                <tr><td>${primaryButton(opts.voucherUrl, quote ? "View request" : approved || updated ? "Open voucher" : "Open tracking page")}</td></tr>
               </table>
             </td>
           </tr>
@@ -303,14 +303,14 @@ Deno.serve(async (req) => {
   const totalPrice = Number(body.totalPrice) || 0;
   const subject =
     kind === "quote-request"
-      ? `Krabi Links Taxi · รอตรวจสอบราคา ${bookingNumber}`
+      ? `Krabi Links Taxi · Price under review ${bookingNumber}`
       : kind === "quote-ready"
-        ? `Krabi Links Taxi · ราคาการเดินทาง ${bookingNumber}`
+        ? `Krabi Links Taxi · Quoted trip price ${bookingNumber}`
         : kind === "approved"
-          ? `Krabi Links Taxi · ยืนยันการจองแล้ว ${bookingNumber}`
+          ? `Krabi Links Taxi · Booking confirmed ${bookingNumber}`
           : kind === "updated"
-            ? `Krabi Links Taxi · อัปเดตรายละเอียดการจอง ${bookingNumber}`
-            : `Krabi Links Taxi · ได้รับคำขอจอง ${bookingNumber}`;
+            ? `Krabi Links Taxi · Booking details updated ${bookingNumber}`
+            : `Krabi Links Taxi · Booking request received ${bookingNumber}`;
 
   if (!email || !voucherUrl || !bookingNumber) {
     return new Response(JSON.stringify({ error: "missing fields" }), {

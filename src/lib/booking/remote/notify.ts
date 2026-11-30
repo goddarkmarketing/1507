@@ -84,13 +84,15 @@ export async function notifyAdminNewBooking(booking: Booking): Promise<void> {
 /** Calls Supabase Edge Function (optional) to email customer the voucher link. */
 export async function notifyCustomerVoucherEmail(
   booking: Booking,
-  locale = "th",
+  _locale = "en",
   kind?: BookingEmailKind
 ): Promise<void> {
   if (!isBookingRemoteEnabled()) return;
   const url = `${getSupabaseUrl()}/functions/v1/notify-booking`;
   const emailKind: BookingEmailKind =
     kind ?? (booking.priceStatus === "pending" ? "quote-request" : "confirmed");
+  // Always English for customer emails/links, regardless of booking UI locale.
+  const locale = "en";
   try {
     await fetch(url, {
       method: "POST",
@@ -117,10 +119,10 @@ export async function notifyCustomerVoucherEmail(
 
 export async function notifyBookingCreated(
   booking: Booking,
-  locale = "th"
+  _locale = "en"
 ): Promise<void> {
   await Promise.allSettled([
     notifyAdminNewBooking(booking),
-    notifyCustomerVoucherEmail(booking, locale),
+    notifyCustomerVoucherEmail(booking, "en"),
   ]);
 }

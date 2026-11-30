@@ -591,7 +591,7 @@ export const useBookingStore = create<BookingStore>()(
         return booking;
       },
 
-      syncBookingRemote: async (booking, locale = "th") => {
+      syncBookingRemote: async (booking, _locale = "en") => {
         if (!isBookingRemoteEnabled()) {
           return { remote: false };
         }
@@ -599,7 +599,8 @@ export const useBookingStore = create<BookingStore>()(
         if (!result.ok) {
           return { remote: false, error: result.error };
         }
-        await notifyBookingCreated(booking, locale);
+        // Customer notify/links always English, even if the guest booked in Thai.
+        await notifyBookingCreated(booking, "en");
         return { remote: true };
       },
 
