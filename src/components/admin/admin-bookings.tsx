@@ -57,7 +57,13 @@ type DetailStatus = (typeof DETAIL_STATUSES)[number];
 
 type MobileChip = "all" | "payment" | "confirmed" | "traveling" | "cancelled";
 
-type DatePreset = "latest" | "today" | "yesterday" | "5" | "7" | "custom";
+type DatePreset =
+  | "latest"
+  | "today"
+  | "yesterday"
+  | "next7"
+  | "7"
+  | "custom";
 
 function localYmd(date = new Date()) {
   const y = date.getFullYear();
@@ -80,6 +86,24 @@ function recentRange(days: number): { from: string; to: string } {
   const start = new Date(end);
   start.setDate(start.getDate() - (days - 1));
   return { from: localYmd(start), to: localYmd(end) };
+}
+
+/** Inclusive window starting today, e.g. days=7 → today through +6 days. */
+function upcomingRange(days: number): { from: string; to: string } {
+  const start = new Date();
+  start.setHours(12, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + (days - 1));
+  return { from: localYmd(start), to: localYmd(end) };
+}
+
+function pickupDayTone(pickupDate: string | undefined) {
+  if (!pickupDate) return "normal" as const;
+  const today = dayOffset(0);
+  const tomorrow = dayOffset(1);
+  if (pickupDate === today) return "today" as const;
+  if (pickupDate === tomorrow) return "tomorrow" as const;
+  return "normal" as const;
 }
 
 function bookingMatchesDateRange(
@@ -355,6 +379,7 @@ function opsRow(booking: AdminBooking, locale: string) {
     to,
     toIsAirport,
     whenFull,
+    pickupDate: leg?.date || "",
     flight: booking.flightNumber?.trim() || "NA",
     ctype: leg?.vehicleCode || "—",
     trip,
@@ -398,7 +423,7 @@ export function AdminBookingsPage() {
       const day = dayOffset(-1);
       return { from: day, to: day };
     }
-    if (datePreset === "5") return recentRange(5);
+    if (datePreset === "next7") return upcomingRange(7);
     if (datePreset === "7") return recentRange(7);
     if (datePreset === "custom") return { from: dateFrom, to: dateTo };
     return { from: "", to: "" };
@@ -418,8 +443,14 @@ export function AdminBookingsPage() {
       setDateTo(day);
       return;
     }
-    if (preset === "5" || preset === "7") {
-      const range = recentRange(Number(preset));
+    if (preset === "next7") {
+      const range = upcomingRange(7);
+      setDateFrom(range.from);
+      setDateTo(range.to);
+      return;
+    }
+    if (preset === "7") {
+      const range = recentRange(7);
       setDateFrom(range.from);
       setDateTo(range.to);
       return;
@@ -443,9 +474,11 @@ export function AdminBookingsPage() {
         ? t("filterDateToday")
         : datePreset === "yesterday"
           ? t("filterDateYesterday")
-          : datePreset === "custom"
-            ? t("filterDateCustom")
-            : t("filterDateDays", { n: Number(datePreset) });
+          : datePreset === "next7"
+            ? t("filterDateNextDays", { n: 7 })
+            : datePreset === "7"
+              ? t("filterDateDays", { n: 7 })
+              : t("filterDateCustom");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -918,7 +951,7 @@ export function AdminBookingsPage() {
               <SelectItem value="latest">{t("filterDateLatest")}</SelectItem>
               <SelectItem value="today">{t("filterDateToday")}</SelectItem>
               <SelectItem value="yesterday">{t("filterDateYesterday")}</SelectItem>
-              <SelectItem value="5">{t("filterDateDays", { n: 5 })}</SelectItem>
+              <SelectItem value="next7">{t("filterDateNextDays", { n: 7 })}</SelectItem>
               <SelectItem value="7">{t("filterDateDays", { n: 7 })}</SelectItem>
               <SelectItem value="custom">{t("filterDateCustom")}</SelectItem>
             </SelectContent>
@@ -1080,7 +1113,7 @@ export function AdminBookingsPage() {
               ["latest", t("filterDateLatest")],
               ["today", t("filterDateToday")],
               ["yesterday", t("filterDateYesterday")],
-              ["5", t("filterDateDays", { n: 5 })],
+              ["next7", t("filterDateNextDays", { n: 7 })],
               ["7", t("filterDateDays", { n: 7 })],
               ["custom", t("filterDateCustom")],
             ] as const
@@ -1242,6 +1275,7 @@ export function AdminBookingsPage() {
             <tbody>
               {displayRows.map((b, index) => {
                 const row = opsRow(b, locale);
+                const dayTone = pickupDayTone(row.pickupDate);
                 const canConfirm =
                   b.status === "pending" && b.priceStatus !== "pending";
                 const cancelled = detailStatusOf(b) === "cancelled";
@@ -1287,7 +1321,16 @@ export function AdminBookingsPage() {
                     >
                       {row.to}
                     </td>
-                    <td className="whitespace-nowrap px-2 py-2 tabular-nums text-zinc-800">
+                    <td
+                      className={cn(
+                        "whitespace-nowrap px-2 py-2 font-semibold tabular-nums",
+                        dayTone === "today"
+                          ? "text-rose-600"
+                          : dayTone === "tomorrow"
+                            ? "text-amber-500"
+                            : "text-zinc-800"
+                      )}
+                    >
                       {row.whenFull}
                     </td>
                     <td

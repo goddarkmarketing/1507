@@ -327,7 +327,7 @@
     "toastCustomer": "请填写完整客户信息",
     "toastPassengerCount": "请至少填写 1 位成人",
     "toastAdvance24h": "请至少提前 24 小时预订",
-    "advanceBookingHint": "须至少提前 24 小时预订。夜间接送（00:00–05:00）含司机服务费 ฿200。",
+    "advanceBookingHint": "须至少提前 24 小时预订。",
     "nightSurchargeLabel": "夜间司机服务费（00:00–05:00）",
     "nightSurchargeHint": "05:00 前接送加收司机 ฿200（05:00 起不加收）。",
     "toastPayment": "请选择付款方式",

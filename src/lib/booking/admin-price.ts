@@ -32,7 +32,7 @@ export function tariffForLeg(
 }
 
 /**
- * Official total for these legs, including the night-driver surcharge.
+ * Official total for these legs (night surcharge currently disabled).
  * Null when any transfer leg has no tariff, so the admin keeps the current price.
  */
 export function tariffTotal(

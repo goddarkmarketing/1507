@@ -1,10 +1,11 @@
 /** Booking / voucher rules for Krabi Links Taxi (Asia/Bangkok). */
 
 export const BANGKOK_OFFSET = "+07:00";
-/** Night surcharge window ends at this hour (exclusive). 5 = 00:00–04:59 only. */
+/** Night window ends at this hour (exclusive). Kept for reference; surcharge is off. */
 export const NIGHT_WINDOW_END_HOUR = 5;
 export const ADVANCE_BOOKING_HOURS = 24;
-export const NIGHT_DRIVER_SURCHARGE_THB = 200;
+/** Disabled — night / off-hour extras are handled privately, not in checkout. */
+export const NIGHT_DRIVER_SURCHARGE_THB = 0;
 
 export type PickupLegLike = { date: string; time: string };
 
@@ -37,11 +38,9 @@ export function isNightPickupTime(time: string): boolean {
   return Number.isFinite(hour) && hour >= 0 && hour < NIGHT_WINDOW_END_HOUR;
 }
 
-/** One ฿200 surcharge per order if any leg is a night pickup. */
-export function getNightDriverSurcharge(legs: PickupLegLike[]): number {
-  return legs.some((leg) => isNightPickupTime(leg.time))
-    ? NIGHT_DRIVER_SURCHARGE_THB
-    : 0;
+/** Night surcharge disabled — always 0 (staff may adjust offline). */
+export function getNightDriverSurcharge(_legs: PickupLegLike[]): number {
+  return 0;
 }
 
 export function earliestPickupInstant(

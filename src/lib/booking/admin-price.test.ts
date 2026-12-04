@@ -20,8 +20,8 @@ describe("admin tariff repricing", () => {
     expect(tariffTotal("one-way", "transfer", [leg("ECO")])).toBe(500);
   });
 
-  it("adds the night surcharge once for the order", () => {
-    expect(tariffTotal("one-way", "transfer", [leg("ECO", "02:00")])).toBe(700);
+  it("does not add a night surcharge while it is disabled", () => {
+    expect(tariffTotal("one-way", "transfer", [leg("ECO", "02:00")])).toBe(500);
   });
 
   it("keeps the current price when the route has no tariff", () => {

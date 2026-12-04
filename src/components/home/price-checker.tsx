@@ -21,8 +21,6 @@ import { useCatalogStore } from "@/lib/admin/catalog-store";
 
 type TripMode = "one-way" | "round-trip";
 
-const ROUND_TRIP_DISCOUNT = 0.05;
-
 export type PriceCheckerProps = {
   defaultFrom?: string;
   defaultTo?: string;
@@ -76,12 +74,8 @@ export function PriceChecker({
   const oneWayPrice = hasOfficialPrice ? (quote?.totalPrice ?? 0) : 0;
   const totalPrice =
     tripMode === "round-trip" && hasOfficialPrice
-      ? Math.round(oneWayPrice * 2 * (1 - ROUND_TRIP_DISCOUNT))
+      ? oneWayPrice * 2
       : oneWayPrice;
-  const savings =
-    tripMode === "round-trip" && hasOfficialPrice
-      ? Math.round(oneWayPrice * 2 * ROUND_TRIP_DISCOUNT)
-      : 0;
 
   const handleBook = () => {
     if (!quote) return;
@@ -249,16 +243,6 @@ export function PriceChecker({
                 "—"
               )}
             </p>
-            {tripMode === "round-trip" && hasOfficialPrice && (
-              <p className="mt-1 text-xs text-zinc-500">
-                <span className="line-through">
-                  ฿{(oneWayPrice * 2).toLocaleString("en-US")}
-                </span>
-                <span className="ml-1.5 font-semibold text-amber-700">
-                  -฿{savings.toLocaleString("en-US")}
-                </span>
-              </p>
-            )}
             {quote && !hasOfficialPrice && (
               <p className="mt-1 text-xs text-zinc-500">{t("onRequestHint")}</p>
             )}

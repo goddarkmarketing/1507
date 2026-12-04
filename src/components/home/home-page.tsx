@@ -125,9 +125,7 @@ export function HomePage() {
                 <span className="text-gold-gradient">฿250</span>
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-zinc-800 sm:text-[15px]">
-                {t("heroBody")}{" "}
-                <span className="font-bold text-red-500">{t("discount")}</span>{" "}
-                {t("onReturn")}
+                {t("heroBody")}
               </p>
               <ul className="mt-5 space-y-3.5">
                 {heroPoints.map((point) => (

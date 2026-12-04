@@ -123,7 +123,7 @@
   "Home": {
     "privateTransfer": "Private Transfer Service",
     "startFrom": "From",
-    "heroBody": "Private transfer from Krabi Airport to hotels, beaches, piers and nearby provinces. Special promotion if you book round trip —",
+    "heroBody": "Private transfer from Krabi Airport to hotels, beaches, piers and nearby provinces.",
     "discount": "Discount 5%",
     "onReturn": "on return trips.",
     "bullet1": "Instant price estimate",
@@ -356,7 +356,7 @@
     "toastCustomer": "Please complete all customer details",
     "toastPassengerCount": "Please enter at least 1 adult",
     "toastAdvance24h": "Please book at least 24 hours in advance",
-    "advanceBookingHint": "Bookings must be made at least 24 hours before pickup. Night pickups (00:00–05:00) include a ฿200 driver service charge.",
+    "advanceBookingHint": "Bookings must be made at least 24 hours before pickup.",
     "nightSurchargeLabel": "Night driver service charge (00:00–05:00)",
     "nightSurchargeHint": "Pickup before 05:00 — ฿200 for the driver (from 05:00 no surcharge).",
     "toastPayment": "Please select a payment method",
@@ -737,7 +737,7 @@
         },
         "6": {
           "q": "Is round-trip to the beach cheaper?",
-          "a": "Round-trip bookings include a small discount versus two separate one-ways. Use the price checker to compare."
+          "a": "Round-trip bookings are priced as two one-way trips combined. Use the price checker to compare."
         }
       }
     },
@@ -1390,6 +1390,7 @@
     "filterDateToday": "Today",
     "filterDateYesterday": "Yesterday",
     "filterDateDays": "Last {n} days",
+    "filterDateNextDays": "Next {n} days",
     "filterDateCustom": "Custom",
     "filterDateFrom": "From date",
     "filterDateTo": "To date",

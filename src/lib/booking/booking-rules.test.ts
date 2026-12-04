@@ -23,16 +23,17 @@ describe("booking-rules", () => {
     expect(isNightPickupTime("22:30")).toBe(false);
   });
 
-  it("adds one night driver surcharge when any leg is night", () => {
+  it("does not add a night driver surcharge (disabled in checkout)", () => {
     expect(
       getNightDriverSurcharge([
         { date: "2026-09-10", time: "10:00" },
         { date: "2026-09-11", time: "02:00" },
       ])
-    ).toBe(NIGHT_DRIVER_SURCHARGE_THB);
+    ).toBe(0);
     expect(
       getNightDriverSurcharge([{ date: "2026-09-10", time: "10:00" }])
     ).toBe(0);
+    expect(NIGHT_DRIVER_SURCHARGE_THB).toBe(0);
   });
 
   it("requires 24h advance booking", () => {
